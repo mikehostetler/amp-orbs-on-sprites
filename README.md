@@ -25,10 +25,12 @@ before relying on it for your workflow.
 ## Set up
 
 ```sh
-git clone https://github.com/superfly/amp-orbs-on-sprites.git
+git clone https://github.com/mikehostetler/amp-orbs-on-sprites.git
 cd amp-orbs-on-sprites
-./setup
+./setup --region iad
 ```
+
+This example uses Ashburn. Use `fly platform regions` to select another available region.
 
 Follow the prompts to:
 
@@ -36,20 +38,32 @@ Follow the prompts to:
 2. Choose a provider name and whether it belongs to you or an Amp workspace.
 3. Review the deployment and costs, then sign into Amp if needed.
 
-Setup installs the tools it needs, creates the Amp provider, makes it your
-personal or workspace default, transfers its credentials, and deploys the service
-that manages your Orbs. Setting a workspace default requires a workspace admin.
-You don't need Docker, an existing Amp CLI installation, or any token copying and
-pasting.
+This fork of [Fly’s provider](https://github.com/superfly/amp-orbs-on-sprites)
+preserves your personal and workspace defaults. Setup installs the tools it
+needs, creates the provider, transfers its credentials and deploys the dispatcher.
+If Amp already has a saved provider token, see [existing providers](docs/provisioning.md).
 
 Wait for **“Dispatcher connected to Amp.”** Setup then prints your Fly.io app
 link and the provider name to select in Amp. You can close the terminal.
 
 ## Use your Orbs
 
-Start a thread in Amp and select the provider name printed by setup. To check
-that it works, ask it to run `uname -m` and `id -un`: a working Orb returns
-`x86_64` and `user`.
+For a new thread, select the provider name printed by setup in Amp’s Orb picker.
+For a single CLI launch, replace the example project and provider names below.
+
+```sh
+amp -ox --project acme/widgets --orb-provider my-sprites "Run the tests"
+```
+
+To route future Orbs for only one project, use
+`amp projects update acme/widgets --orb-provider my-sprites`.
+Use `--orb-provider default` to follow the owner's default again.
+Continuing an existing thread keeps its current Orb.
+
+The dispatcher keeps project tools installed in `/usr/local/bin` ahead of
+Sprite runtime shims for the Orb user. This lets the worker use the same
+toolchain as project setup. Check `command -v mix` and `mix archive` in a
+fresh Elixir Orb to verify the toolchain and Hex installation.
 
 - **Work:** Amp runs tools and keeps working files on that thread's Sprite.
 - **Pause:** Archive the thread to pause its Orb and let the Sprite sleep.
@@ -146,7 +160,7 @@ before retrying or deleting saved state.
 
 ## Help and development
 
-For setup problems, [open an issue](https://github.com/superfly/amp-orbs-on-sprites/issues)
+For setup problems, [open an issue](https://github.com/mikehostetler/amp-orbs-on-sprites/issues)
 with the step that failed and the error message. Keep tokens and credentials
 out of the report.
 

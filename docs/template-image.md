@@ -6,7 +6,7 @@ downloads the checksum-verified Amp CLI at startup. The default target is
 for `./setup` and includes the CLI. Don't publish that image.
 
 ```sh
-image=ghcr.io/superfly/amp-orbs-on-sprites:$(git rev-parse --short HEAD)
+image=ghcr.io/mikehostetler/amp-orbs-on-sprites:$(git rev-parse --short HEAD)
 docker build --platform linux/amd64 --target dispatcher -t "$image" .
 docker run --rm --entrypoint node "$image" start.mjs --help
 ```

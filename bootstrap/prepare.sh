@@ -25,6 +25,30 @@ printf 'user ALL=(ALL) NOPASSWD: ALL\n' >"$sudoers"
 visudo -cf "$sudoers" >/dev/null
 install -m 0440 "$sudoers" /etc/sudoers.d/amp-orb-user
 
+# S2 puts mise ahead of tools installed by project setup. Use the same order
+# for the bootstrap service and login shells, including after a warm resume.
+# Keep the two S2 entries together so Amp's saved ~/.profile sees them.
+profile_tmp=$(mktemp)
+trap 'rm -f "$sudoers" "$profile_tmp" "${binary_tmp:-}"' EXIT
+cat >"$profile_tmp" <<'AMP_ORB_PATH'
+# shellcheck shell=sh
+if [ "${HOME:-}" = /home/user ]; then
+  amp_s2_bins=/usr/local/share/mise/shims:/opt/s2-default/bin
+  case ":$PATH:" in
+    *":$amp_s2_bins:"*) ;;
+    *) PATH="$PATH:$amp_s2_bins" ;;
+  esac
+  amp_search_path=":$PATH:"
+  case "${amp_search_path%%:/usr/local/share/mise/shims:*}:" in
+    *:/usr/local/bin:*) ;;
+    *) PATH="/usr/local/bin:$PATH" ;;
+  esac
+  unset amp_s2_bins amp_search_path
+  export PATH
+fi
+AMP_ORB_PATH
+install -m 0644 "$profile_tmp" /etc/profile.d/zz-amp-orb-path.sh
+
 # Once Amp has updated itself, it links /usr/local/bin/amp to its own copy and
 # run.sh starts that copy, so the pinned binary is only needed until then. A
 # digest check through that link fails whenever Amp is newer than the pin, and

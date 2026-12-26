@@ -37,3 +37,17 @@ test('CLI failures suppress raw output', async () => {
   }));
   await assert.rejects(transport('https://api.sprites.dev/v1/sprites', { method: 'GET' }), e => !e.message.includes('secret-token'));
 });
+
+test('flyctl exit 22 preserves HTTP errors only with a complete error status', async () => {
+  for (const [code, status, expected] of [[22, 400, 400], [22, 403, 403], [22, 200], [22, null], [7, 400]]) {
+    const transport = cliFetch({ org: 'test', flyBin: 'fly' }, (_, args, options, callback) => ({
+      stdin: { on() {}, end() {
+        const trailer = status ? '\n__FLY_AMP_HTTP__' + status + ' application/json' : '';
+        callback(Object.assign(new Error('private'), { code }), 'private' + trailer);
+      } },
+    }));
+    const api = new SpritesAPI('', new AbortController().signal, transport);
+    await assert.rejects(api.request('POST', '/tokens', {}), e =>
+      e.status === expected && !e.message.includes('private'));
+  }
+});

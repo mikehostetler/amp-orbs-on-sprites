@@ -45,3 +45,30 @@ test('a nonzero exit fails preparation and hold release', async () => {
   await releaseSpriteHold(config, api);
   assert.deepEqual(api.calls[0].body.argv.slice(-3), ['/.sprite/bin/sprite-env', 'keep-awake', '--release']);
 });
+
+test('Orb setup, service and login shells prefer local tools over the S2 shims', async () => {
+  const api = recorder();
+  await prepareSprite({ name: 'test', binaryUrl: 'https://example.com/amp', binarySha: 'a'.repeat(64) }, api);
+  const argv = api.calls[0].body.argv;
+  const script = Buffer.from(argv.slice(argv.indexOf('-c') + 5).join(''), 'base64').toString();
+  const profile = script.split("<<'AMP_ORB_PATH'\n")[1].split('\nAMP_ORB_PATH\n')[0];
+  assert.match(script, /source \/etc\/profile\.d\/zz-amp-orb-path\.sh/);
+  const base = '/usr/local/sbin:/usr/local/bin:/usr/bin:/bin';
+  const s2 = '/usr/local/share/mise/shims:/opt/s2-default/bin';
+  const saved = 'case ":$PATH:" in *":$S2:"*) ;; *) PATH="$S2:$PATH" ;; esac';
+  function evaluate(path, code, home = '/home/user') {
+    return execFileSync('/bin/sh', ['-ec', code+'\nprintf %s "$PATH"'], {
+      encoding: 'utf8', env: { PATH: path, S2: s2, HOME: home },
+    });
+  }
+  const prefersLocal = path => path.split(':').indexOf('/usr/local/bin') >= 0 &&
+    path.split(':').indexOf('/usr/local/bin') < path.split(':').indexOf(s2.split(':')[0]);
+  assert.equal(prefersLocal(evaluate(base, saved)), false);
+  for (const start of [base, s2+':'+base, '/usr/bin:/bin', base+':'+s2]) {
+    const next = evaluate(start, profile+'\n'+saved);
+    assert.ok(prefersLocal(next));
+    assert.ok(next.includes(s2));
+    assert.equal(evaluate(next, profile+'\n'+saved), next);
+  }
+  assert.equal(evaluate(base, profile, '/home/sprite'), base);
+});

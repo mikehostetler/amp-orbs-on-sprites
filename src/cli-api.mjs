@@ -20,7 +20,14 @@ export function cliFetch(config, execute = execFile) {
     const output = await new Promise((accept, reject) => {
       const child = execute(config.flyBin, args, {
         env, signal: options.signal, timeout, killSignal: 'SIGKILL', maxBuffer: 2 * 1024 * 1024,
-      }, (error, stdout) => error ? reject(new ProviderError('Authenticated flyctl Sprites request failed')) : accept(stdout));
+      }, (error, stdout) => {
+        // flyctl may propagate curl exit 22 even with a complete HTTP status.
+        // Preserve HTTP errors for the caller's policy fallback and denial checks.
+        if (error && !(error.code === 22 && /\n__FLY_AMP_HTTP__[45]\d{2} [^\r\n]*$/.test(stdout))) {
+          return reject(new ProviderError('Authenticated flyctl Sprites request failed'));
+        }
+        accept(stdout);
+      });
       child.stdin.on('error', () => {});
       child.stdin.end(options.body);
     });

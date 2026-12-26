@@ -30,7 +30,8 @@ test('bootstrap renews its hold and leaves release to pause on termination', asy
   let calls = '';
   for (let i = 0; i < 100; i++) {
     calls = await readFile(log, 'utf8');
-    if ((calls.match(/--for/g) || []).length >= 2) break;
+    // The renewal and the first Amp process run concurrently.
+    if (calls.includes('amp-start') && (calls.match(/--for/g) || []).length >= 2) break;
     await delay(20);
   }
   assert.ok(calls.includes('amp-start'));
@@ -68,6 +69,7 @@ async function startedBinary(t, updated) {
   await writeFile(log, '');
   const executable = (path, source) => writeFile(path, '#!/bin/bash\n' + source, { mode: 0o700 });
   await executable(join(dir, 'sprite-env'), 'exit 0\n');
+  await executable(join(dir, 'sleep'), 'exec /bin/sleep 0.05\n');
   await executable(join(dir, 'amp'), 'echo "pinned $*" >> "$HOLD_LOG"\n');
   if (updated !== undefined) {
     await mkdir(join(dir, '.amp', 'bin'), { recursive: true });
@@ -76,7 +78,7 @@ async function startedBinary(t, updated) {
   const source = (await readFile(new URL('../bootstrap/run.sh', import.meta.url), 'utf8'))
     .replace('amp_bin=/usr/local/bin/amp', `amp_bin=${join(dir, 'amp')}`).replaceAll('/.sprite/bin/sprite-env', join(dir, 'sprite-env'));
   await writeFile(join(dir, 'run.sh'), source);
-  const child = spawn('bash', [join(dir, 'run.sh')], { env: { PATH: process.env.PATH, HOME: dir, HOLD_LOG: log }, stdio: 'ignore' });
+  const child = spawn('bash', [join(dir, 'run.sh')], { env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, HOLD_LOG: log }, stdio: 'ignore' });
   t.after(() => child.kill('SIGKILL'));
   await new Promise(resolve => child.on('exit', resolve));
   return (await readFile(log, 'utf8')).trim().split('\n');

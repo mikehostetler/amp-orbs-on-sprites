@@ -2,6 +2,11 @@
 # A supervised service owns this wrapper and its children. Keep Amp's outbound
 # connection alive until Amp sends pause; releasing the hold permits idle sleep.
 set -euo pipefail
+# The service starts through sudo without sourcing /etc/profile.
+if [[ -r /etc/profile.d/zz-amp-orb-path.sh ]]; then
+  # shellcheck disable=SC1091
+  source /etc/profile.d/zz-amp-orb-path.sh
+fi
 amp_pid=''
 sleep_pid=''
 hold_pid=''
